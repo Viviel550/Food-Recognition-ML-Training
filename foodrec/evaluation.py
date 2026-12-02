@@ -1,4 +1,5 @@
 """Metryki i wizualizacje (matplotlib) – działają na gotowych predykcjach."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -29,7 +30,9 @@ def dish_metrics(y, proba, ks=(3, 5)) -> dict:
     }
     for k in ks:
         if k < proba.shape[1]:
-            out[f"top{k}_accuracy"] = top_k_accuracy_score(y, proba, k=k, labels=np.arange(proba.shape[1]))
+            out[f"top{k}_accuracy"] = top_k_accuracy_score(
+                y, proba, k=k, labels=np.arange(proba.shape[1])
+            )
     return out
 
 
@@ -61,7 +64,8 @@ def plot_confusion(y, pred, classes, path: Path, top: int = 20) -> None:
     cm = confusion_matrix(y, pred, labels=order, normalize="true")
     fig, ax = plt.subplots(figsize=(9, 8))
     ConfusionMatrixDisplay(cm, display_labels=[classes[i] for i in order]).plot(
-        ax=ax, xticks_rotation=90, colorbar=False, values_format=".1f")
+        ax=ax, xticks_rotation=90, colorbar=False, values_format=".1f"
+    )
     ax.set_title(f"Macierz pomyłek – {top} najczęstszych dań (znormalizowana)")
     plt.tight_layout()
     plt.savefig(path, dpi=150)

@@ -1,4 +1,5 @@
 """Gotowy system: zdjęcie -> najbardziej prawdopodobne dania."""
+
 from __future__ import annotations
 
 import joblib
@@ -11,7 +12,9 @@ from .foodnet import FoodNetEstimator
 class FoodRecognizer:
     """Łączy wytrenowaną sieć z nazwami dań i przetwarzaniem obrazów."""
 
-    def __init__(self, estimator: FoodNetEstimator, dish_names, img_size: int = config.IMG_SIZE):
+    def __init__(
+        self, estimator: FoodNetEstimator, dish_names, img_size: int = config.IMG_SIZE
+    ):
         self.estimator = estimator
         self.dish_names = list(dish_names)
         self.img_size = img_size
@@ -30,5 +33,5 @@ class FoodRecognizer:
         joblib.dump(self, path, compress=3)
 
     @staticmethod
-    def load(path) -> "FoodRecognizer":
+    def load(path) -> FoodRecognizer:
         return joblib.load(path)

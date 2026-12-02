@@ -1,4 +1,5 @@
 """Wczytywanie, czyszczenie i pobieranie obrazów zbioru MM-Food-100K (etykieta: nazwa dania)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -57,7 +58,9 @@ def build_table(
 
     if "food_prob" in df.columns:
         df = df[df["food_prob"].fillna(0) >= min_food_prob]
-    if camera_only and {"camera_or_phone_prob", "online_download_prob"} <= set(df.columns):
+    if camera_only and {"camera_or_phone_prob", "online_download_prob"} <= set(
+        df.columns
+    ):
         df = df[df["camera_or_phone_prob"] >= df["online_download_prob"]]
 
     df["dish"] = df["dish_name"].map(normalize_text)
@@ -97,7 +100,9 @@ def _session() -> requests.Session:
     if not hasattr(_tls, "s"):
         s = requests.Session()
         s.headers["User-Agent"] = "Mozilla/5.0"
-        ad = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=4, max_retries=0)
+        ad = requests.adapters.HTTPAdapter(
+            pool_connections=4, pool_maxsize=4, max_retries=0
+        )
         s.mount("http://", ad)
         s.mount("https://", ad)
         _tls.s = s
@@ -110,26 +115,35 @@ def _download_one(args) -> str:
     if path.exists():
         return "ok"
     try:
-        r = _session().get(url, timeout=(4, 10))  # (połączenie, odczyt): martwe hosty nie blokują wątku na 15 s
+        r = _session().get(
+            url, timeout=(4, 10)
+        )  # (połączenie, odczyt): martwe hosty nie blokują wątku na 15 s
         if 400 <= r.status_code < 500:
             return "dead"
         r.raise_for_status()
         img = Image.open(io.BytesIO(r.content))
-        img.draft("RGB", (max_side, max_side))  # JPEG: dekodowanie od razu w mniejszej skali (szybciej)
+        img.draft(
+            "RGB", (max_side, max_side)
+        )  # JPEG: dekodowanie od razu w mniejszej skali (szybciej)
         img = img.convert("RGB")
         img.thumbnail((max_side, max_side))
         tmp = path.with_suffix(".tmp")
         img.save(tmp, "JPEG", quality=90)
-        tmp.replace(path)  # zapis atomowy: przerwane pobieranie nie zostawia uszkodzonego pliku
+        tmp.replace(
+            path
+        )  # zapis atomowy: przerwane pobieranie nie zostawia uszkodzonego pliku
         return "ok"
     except (OSError, ValueError) as e:
         return "dead" if isinstance(e, Image.UnidentifiedImageError) else "err"
-    except Exception:
+    except Exception:  # noqa: BLE001
         return "err"
 
 
 def download_images(
-    df: pd.DataFrame, out_dir: Path = config.IMAGES_DIR, max_side: int = 384, workers: int = 64
+    df: pd.DataFrame,
+    out_dir: Path = config.IMAGES_DIR,
+    max_side: int = 384,
+    workers: int = 64,
 ) -> pd.DataFrame:
     """Pobiera obrazy lokalnie; zwraca tylko wiersze z poprawnie pobranym plikiem.
 
@@ -137,24 +151,40 @@ def download_images(
     Adresy trwale niedostępne zapisują się w artifacts/dead_links.txt i są pomijane przy kolejnych uruchomieniach.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    dead = set(DEAD_LINKS_PATH.read_text().split()) if DEAD_LINKS_PATH.exists() else set()
+    dead = (
+        set(DEAD_LINKS_PATH.read_text().split()) if DEAD_LINKS_PATH.exists() else set()
+    )
     paths = [_image_path(u, out_dir) for u in df["image_url"]]
-    jobs = [(u, p, max_side) for u, p in zip(df["image_url"], paths) if p.exists() or u not in dead]
+    jobs = [
+        (u, p, max_side)
+        for u, p in zip(df["image_url"], paths)
+        if p.exists() or u not in dead
+    ]
     skipped = len(df) - len(jobs)
     if skipped:
-        print(f"Pomijam {skipped} adresów oznaczonych wcześniej jako martwe ({DEAD_LINKS_PATH.name}).")
+        print(
+            f"Pomijam {skipped} adresów oznaczonych wcześniej jako martwe ({DEAD_LINKS_PATH.name})."
+        )
     results: dict[str, str] = {}
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for (u, _, _), res in zip(jobs, tqdm(ex.map(_download_one, jobs),
-                                             total=len(jobs), desc="Pobieranie obrazów")):
+        for (u, _, _), res in zip(
+            jobs,
+            tqdm(
+                ex.map(_download_one, jobs), total=len(jobs), desc="Pobieranie obrazów"
+            ),
+        ):
             results[u] = res
     new_dead = {u for u, r in results.items() if r == "dead"}
     if new_dead:
         DEAD_LINKS_PATH.write_text("\n".join(sorted(dead | new_dead)))
-    ok = np.array([results.get(u) == "ok" or p.exists() for u, p in zip(df["image_url"], paths)])
+    ok = np.array(
+        [results.get(u) == "ok" or p.exists() for u, p in zip(df["image_url"], paths)]
+    )
     df = df.copy()
     df["image_path"] = [str(p) for p in paths]
-    print(f"Pobrano {int(ok.sum())} / {len(df)} obrazów (martwe linki: {len(df) - int(ok.sum())}).")
+    print(
+        f"Pobrano {int(ok.sum())} / {len(df)} obrazów (martwe linki: {len(df) - int(ok.sum())})."
+    )
     return df[ok].reset_index(drop=True)
 
 
@@ -196,8 +226,15 @@ def load_or_build_array(paths: list[str], size: int = config.IMG_SIZE) -> np.nda
         if str(d["key"]) == key:
             return d["images"]
     with ThreadPoolExecutor(max_workers=8) as ex:
-        arr = np.stack(list(tqdm(ex.map(lambda p: to_array(p, size), paths), total=len(paths),
-                                  desc="Przygotowanie tablicy obrazów")))
+        arr = np.stack(
+            list(
+                tqdm(
+                    ex.map(lambda p: to_array(p, size), paths),
+                    total=len(paths),
+                    desc="Przygotowanie tablicy obrazów",
+                )
+            )
+        )
     np.savez_compressed(f, images=arr, key=key)
     return arr
 
@@ -227,5 +264,7 @@ class IndexedArray:
 
 def load_metadata() -> pd.DataFrame:
     if not config.METADATA_PATH.exists():
-        raise FileNotFoundError("Brak metadata.parquet. Uruchom najpierw scripts/01_prepare_data.py")
+        raise FileNotFoundError(
+            "Brak metadata.parquet. Uruchom najpierw scripts/01_prepare_data.py"
+        )
     return pd.read_parquet(config.METADATA_PATH)

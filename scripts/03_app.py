@@ -1,8 +1,9 @@
 """Etap 3: prototyp systemu – aplikacja Gradio lub tryb wiersza poleceń.
 
-    python scripts/03_app.py                       # interfejs w przeglądarce
-    python scripts/03_app.py --image zdjecie.jpg   # predykcja z linii poleceń
+python scripts/03_app.py                       # interfejs w przeglądarce
+python scripts/03_app.py --image zdjecie.jpg   # predykcja z linii poleceń
 """
+
 import argparse
 import json
 import sys
@@ -10,8 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from foodrec import config  # noqa: E402
-from foodrec.pipeline import FoodRecognizer  # noqa: E402
+from foodrec import config
+from foodrec.pipeline import FoodRecognizer
 
 
 def main():

@@ -403,7 +403,7 @@ from foodrec import config
 from foodrec.pipeline import FoodRecognizer
 
 system = FoodRecognizer.load(config.MODEL_PATH)
-result = system.predict(["zdjecie.jpg"], top_k=3)[0]   # także obiekty PIL.Image
+result = system.predict(["zdjecie.jpg"], top_k=3)[0]  # także obiekty PIL.Image
 
 print(result)
 ```
@@ -421,11 +421,13 @@ Nazwy dań są po normalizacji (małe litery).
 ```python
 from foodrec.foodnet import FoodNetEstimator
 
-est = FoodNetEstimator(width=32, epochs=30)          # parametry jak w sklearn
-est.fit(X_train, y_train, eval_set=(X_val, y_val))   # X: uint8 (N, H, W, 3), y: etykiety całkowite
+est = FoodNetEstimator(width=32, epochs=30)  # parametry jak w sklearn
+est.fit(
+    X_train, y_train, eval_set=(X_val, y_val)
+)  # X: uint8 (N, H, W, 3), y: etykiety całkowite
 
-proba = est.predict_proba(X_test)                    # (N, liczba_dań)
-dishes = est.predict(X_test)                         # indeksy dań
+proba = est.predict_proba(X_test)  # (N, liczba_dań)
+dishes = est.predict(X_test)  # indeksy dań
 ```
 
 Indeksy dań odpowiadają kolejności klas z `LabelEncoder` (zapisanej w `FoodRecognizer.dish_names`).

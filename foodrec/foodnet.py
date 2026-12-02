@@ -4,6 +4,7 @@ Rdzeń ResNet-podobny + jedna głowica klasyfikacyjna (softmax, entropia krzyżo
 
 `FoodNetEstimator` jest estymatorem zgodnym z API scikit-learn (BaseEstimator, fit/predict/predict_proba).
 """
+
 from __future__ import annotations
 
 import copy
@@ -15,7 +16,6 @@ import torch
 import torch.nn.functional as F
 from sklearn.base import BaseEstimator
 from torch import nn
-
 
 # ----------------------------------------------------------------------------
 # Architektura
@@ -33,7 +33,9 @@ class ResBlock(nn.Module):
         self.bn2 = nn.BatchNorm2d(c_out)
         self.short = None
         if stride != 1 or c_in != c_out:
-            self.short = nn.Sequential(nn.Conv2d(c_in, c_out, 1, stride, bias=False), nn.BatchNorm2d(c_out))
+            self.short = nn.Sequential(
+                nn.Conv2d(c_in, c_out, 1, stride, bias=False), nn.BatchNorm2d(c_out)
+            )
 
     def forward(self, x):
         out = F.relu(self.bn1(self.conv1(x)))
@@ -45,13 +47,19 @@ class FoodNet(nn.Module):
     def __init__(self, n_dishes: int, width: int = 32, dropout: float = 0.3):
         super().__init__()
         w = width
-        layers = [nn.Conv2d(3, w, 3, 2, 1, bias=False), nn.BatchNorm2d(w), nn.ReLU(inplace=True)]
+        layers = [
+            nn.Conv2d(3, w, 3, 2, 1, bias=False),
+            nn.BatchNorm2d(w),
+            nn.ReLU(inplace=True),
+        ]
         c = w
         for c_out, stride in [(w, 1), (2 * w, 2), (4 * w, 2), (8 * w, 2)]:
             layers += [ResBlock(c, c_out, stride), ResBlock(c_out, c_out, 1)]
             c = c_out
         self.features = nn.Sequential(*layers)
-        self.neck = nn.Sequential(nn.Linear(c, c), nn.ReLU(inplace=True), nn.Dropout(dropout))
+        self.neck = nn.Sequential(
+            nn.Linear(c, c), nn.ReLU(inplace=True), nn.Dropout(dropout)
+        )
         self.dish_head = nn.Linear(c, n_dishes)
 
     def forward(self, x):
@@ -72,8 +80,10 @@ def augment(x: torch.Tensor) -> torch.Tensor:
     tx = (torch.rand(B, device=dev) * 2 - 1) * (1 - s)
     ty = (torch.rand(B, device=dev) * 2 - 1) * (1 - s)
     cos, sin = torch.cos(ang) * s, torch.sin(ang) * s
-    theta = torch.stack([torch.stack([cos * flip, -sin, tx], 1),
-                         torch.stack([sin * flip, cos, ty], 1)], 1)
+    theta = torch.stack(
+        [torch.stack([cos * flip, -sin, tx], 1), torch.stack([sin * flip, cos, ty], 1)],
+        1,
+    )
     grid = F.affine_grid(theta, list(x.shape), align_corners=False)
     x = F.grid_sample(x, grid, padding_mode="reflection", align_corners=False)
     contrast = torch.empty(B, 1, 1, 1, device=dev).uniform_(0.8, 1.2)
@@ -95,10 +105,20 @@ class FoodNetEstimator(BaseEstimator):
         eval_set : krotka (X_val, y_val) – do wczesnego zatrzymania i wyboru najlepszej epoki.
     """
 
-    def __init__(self, width: int = 32, epochs: int = 30, batch_size: int = 64, lr: float = 2e-3,
-                 weight_decay: float = 5e-2, dropout: float = 0.3, label_smoothing: float = 0.1,
-                 patience: int = 6, device: str | None = None, random_state: int = 42,
-                 verbose: bool = True):
+    def __init__(
+        self,
+        width: int = 32,
+        epochs: int = 30,
+        batch_size: int = 64,
+        lr: float = 2e-3,
+        weight_decay: float = 5e-2,
+        dropout: float = 0.3,
+        label_smoothing: float = 0.1,
+        patience: int = 6,
+        device: str | None = None,
+        random_state: int = 42,
+        verbose: bool = True,
+    ):
         self.width = width
         self.epochs = epochs
         self.batch_size = batch_size
@@ -113,11 +133,18 @@ class FoodNetEstimator(BaseEstimator):
 
     # --- pomocnicze -------------------------------------------------------
     def _dev(self) -> torch.device:
-        return torch.device(self.device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        return torch.device(
+            self.device or ("cuda" if torch.cuda.is_available() else "cpu")
+        )
 
     @staticmethod
     def _tensor(xb: np.ndarray, dev) -> torch.Tensor:
-        t = torch.from_numpy(np.ascontiguousarray(xb)).to(dev).permute(0, 3, 1, 2).float()
+        t = (
+            torch.from_numpy(np.ascontiguousarray(xb))
+            .to(dev)
+            .permute(0, 3, 1, 2)
+            .float()
+        )
         return t / 127.5 - 1.0
 
     @torch.no_grad()
@@ -126,7 +153,9 @@ class FoodNetEstimator(BaseEstimator):
         self.model_.to(dev).eval()
         outs = []
         for i in range(0, len(X), batch_size):
-            outs.append(self.model_(self._tensor(X[i:i + batch_size], dev)).float().cpu())
+            outs.append(
+                self.model_(self._tensor(X[i : i + batch_size], dev)).float().cpu()
+            )
         return torch.cat(outs) if outs else torch.empty(0, len(self.classes_))
 
     def __getstate__(self):
@@ -145,12 +174,20 @@ class FoodNetEstimator(BaseEstimator):
         n_dishes = int(y_t.max()) + 1
         self.classes_ = np.arange(n_dishes)
         self.model_ = FoodNet(n_dishes, self.width, self.dropout).to(dev)
-        y_val = torch.as_tensor(np.asarray(eval_set[1]), dtype=torch.long) if eval_set is not None else None
+        y_val = (
+            torch.as_tensor(np.asarray(eval_set[1]), dtype=torch.long)
+            if eval_set is not None
+            else None
+        )
 
         n = len(X)
         steps = math.ceil(n / self.batch_size)
-        opt = torch.optim.AdamW(self.model_.parameters(), lr=self.lr, weight_decay=self.weight_decay)
-        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=self.lr, total_steps=self.epochs * steps)
+        opt = torch.optim.AdamW(
+            self.model_.parameters(), lr=self.lr, weight_decay=self.weight_decay
+        )
+        sched = torch.optim.lr_scheduler.OneCycleLR(
+            opt, max_lr=self.lr, total_steps=self.epochs * steps
+        )
         use_amp = dev.type == "cuda"
         scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
@@ -161,13 +198,15 @@ class FoodNetEstimator(BaseEstimator):
             perm = rng.permutation(n)
             run = 0.0
             for i in range(steps):
-                idx = perm[i * self.batch_size:(i + 1) * self.batch_size]
+                idx = perm[i * self.batch_size : (i + 1) * self.batch_size]
                 if len(idx) < 2:
                     continue
                 xb = augment(self._tensor(X[idx], dev))
                 yb = y_t[idx].to(dev)
                 with torch.autocast(device_type=dev.type, enabled=use_amp):
-                    loss = F.cross_entropy(self.model_(xb), yb, label_smoothing=self.label_smoothing)
+                    loss = F.cross_entropy(
+                        self.model_(xb), yb, label_smoothing=self.label_smoothing
+                    )
                 opt.zero_grad(set_to_none=True)
                 scaler.scale(loss).backward()
                 scaler.step(opt)
@@ -178,15 +217,23 @@ class FoodNetEstimator(BaseEstimator):
 
             if eval_set is not None:
                 logits = self._forward(eval_set[0])
-                rec["val_loss"] = float(F.cross_entropy(logits, y_val))  # bez wygładzania etykiet
+                rec["val_loss"] = float(
+                    F.cross_entropy(logits, y_val)
+                )  # bez wygładzania etykiet
                 rec["val_dish_acc"] = float((logits.argmax(1) == y_val).float().mean())
                 crit = rec["val_loss"]
             else:
                 crit = rec["train_loss"]
             self.history_.append(rec)
             if self.verbose:
-                print("  ".join(f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}" for k, v in rec.items())
-                      + f"  ({time.time() - t0:.0f}s)", flush=True)
+                print(
+                    "  ".join(
+                        f"{k}={v:.4f}" if isinstance(v, float) else f"{k}={v}"
+                        for k, v in rec.items()
+                    )
+                    + f"  ({time.time() - t0:.0f}s)",
+                    flush=True,
+                )
 
             if crit < best_loss - 1e-4:
                 best_loss, bad, best_ep = crit, 0, ep + 1
